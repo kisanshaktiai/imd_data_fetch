@@ -44,7 +44,7 @@ class IMDAPISettings(BaseSettings):
     # Account-specific authentication contract; confirm with IMD account docs.
     auth_header_name: str = Field("X-API-Key", validation_alias="IMD_API_AUTH_HEADER")
     auth_header_prefix: str = Field("", validation_alias="IMD_API_AUTH_PREFIX")
-    user_id_header_name: Optional[str] = Field(None, validation_alias="IMD_API_USER_ID_HEADER")
+    user_id_header_name: Optional[str] = Field("X-User-ID", validation_alias="IMD_API_USER_ID_HEADER")
 
     timeout_seconds: int = Field(30, ge=1, le=180)
     max_retries: int = Field(3, ge=0, le=10)
