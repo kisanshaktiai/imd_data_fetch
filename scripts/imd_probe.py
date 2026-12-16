@@ -65,17 +65,27 @@ def record_count(payload: Any) -> int | None:
     return None
 
 
+def is_error_payload(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("status") is False:
+        return True
+    return any(key in payload for key in ("error", "errors"))
+
+
 def safe_preview(payload: Any, limit: int = 2500) -> str:
     rendered = json.dumps(payload, ensure_ascii=False, indent=2, default=str)
     return rendered if len(rendered) <= limit else rendered[:limit] + "\n... [preview truncated]"
 
 
-def detect_public_ip(session: requests.Session, timeout: int) -> str:
+def detect_public_ip(timeout: int) -> str:
+    # Use a separate unauthenticated session. Never send the IMD key to this endpoint.
     try:
-        response = session.get(IP_CHECK_URL, timeout=timeout)
-        response.raise_for_status()
-        payload = response.json()
-        return str(payload.get("public_ip", "unknown"))
+        with requests.Session() as ip_session:
+            response = ip_session.get(IP_CHECK_URL, timeout=timeout)
+            response.raise_for_status()
+            payload = response.json()
+            return str(payload.get("public_ip", "unknown"))
     except (requests.RequestException, ValueError, AttributeError):
         return "unavailable"
 
@@ -129,7 +139,7 @@ def main() -> int:
     ))
 
     if not args.no_ip_check:
-        print(f"Outbound public IP reported by IMD: {detect_public_ip(session, args.timeout)}")
+        print(f"Outbound public IP reported by IMD: {detect_public_ip(args.timeout)}")
 
     endpoints = args.endpoints or list(DEFAULT_ENDPOINTS)
     failures = 0
@@ -141,11 +151,15 @@ def main() -> int:
         try:
             status, payload = probe_endpoint(session, args.base_url, endpoint, params, args.timeout)
             print(f"HTTP status: {status}")
-            if status == 200:
+            if status == 200 and not is_error_payload(payload):
                 count = record_count(payload)
                 print(f"Payload record/object count: {count if count is not None else 'unknown'}")
                 print(safe_preview(payload))
                 successes += 1
+            elif status == 200:
+                print("HTTP 200 but response is an API error/unsuccessful payload; not counted as data.")
+                print(safe_preview(payload, 1000))
+                failures += 1
             elif status == 401:
                 print("AUTHENTICATION FAILURE: IMD did not accept the supplied credential/header.")
                 print(safe_preview(payload, 1000))
