@@ -117,17 +117,19 @@ class IMDAPIClient:
         session.mount("https://", adapter)
         session.mount("http://", adapter)
 
-        # Auth headers — API key is NEVER logged
+        # IMD portal describes Secure JWT, but the public reference does not
+        # specify one universal header contract. Keep it account-configurable.
+        auth_value = f"{self._cfg.auth_header_prefix}{self._cfg.key}"
         session.headers.update(
             {
-                "X-API-Key": self._cfg.key,
+                self._cfg.auth_header_name: auth_value,
                 "Accept": "application/json",
                 "Content-Type": "application/json",
                 "User-Agent": "KisanShaktiAI-WeatherIngestion/1.0",
             }
         )
-        if self._cfg.user_id:
-            session.headers["X-User-ID"] = self._cfg.user_id
+        if self._cfg.user_id and self._cfg.user_id_header_name:
+            session.headers[self._cfg.user_id_header_name] = self._cfg.user_id
 
         return session
 
@@ -204,11 +206,17 @@ class IMDAPIClient:
         if response.status_code == 200:
             return self._parse_json(response, endpoint)
 
-        if response.status_code == 401:
-            raise IMDAuthError("IMD API authentication failed", status_code=401)
-
-        if response.status_code == 403:
-            raise IMDAuthError("IMD API access forbidden", status_code=403)
+        if response.status_code in (401, 403):
+            # IMD may return a useful IP-whitelisting or entitlement reason.
+            # Never include request headers or credentials in diagnostics.
+            detail = response.text[:500] if response.text else ""
+            message = (
+                "IMD API authentication failed" if response.status_code == 401
+                else "IMD API access forbidden"
+            )
+            if detail:
+                message = f"{message}: {detail}"
+            raise IMDAuthError(message, status_code=response.status_code)
 
         if response.status_code == 429:
             retry_after = int(response.headers.get("Retry-After", 60))
