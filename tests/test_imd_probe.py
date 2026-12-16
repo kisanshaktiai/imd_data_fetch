@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.imd_probe import build_headers, build_params, record_count
+from scripts.imd_probe import build_headers, build_params, is_error_payload, record_count
 
 
 class IMDProbeTests(unittest.TestCase):
@@ -20,6 +20,11 @@ class IMDProbeTests(unittest.TestCase):
 
     def test_mapping_endpoints_do_not_invent_ids(self):
         self.assertEqual(build_params("cityforecast_mapping"), {})
+
+    def test_error_payload_is_not_treated_as_weather_data(self):
+        self.assertTrue(is_error_payload({"error": "API key missing"}))
+        self.assertTrue(is_error_payload({"status": False, "message": "denied"}))
+        self.assertFalse(is_error_payload({"data": [{"Temperature": "28"}]}))
 
     def test_record_count_handles_documented_payload_shapes(self):
         self.assertEqual(record_count([{"a": 1}, {"a": 2}]), 2)
