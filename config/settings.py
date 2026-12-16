@@ -18,7 +18,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class IMDAPISettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="IMD_API_", extra="ignore")
 
-    base_url: str = Field(..., description="IMD API base URL configured for the account")
+    base_url: str = Field("https://api.imd.gov.in/api/v1", description="IMD API v1 base URL")
     key: str = Field(..., description="IMD API credential")
     user_id: Optional[str] = Field(None, description="Optional IMD account/user identifier")
 
