@@ -18,29 +18,33 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class IMDAPISettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="IMD_API_", extra="ignore")
 
-    base_url: str = Field(
-        "https://api.imd.gov.in/api/v1",
-        description="IMD API v1 base URL (override only as instructed by IMD)",
-    )
+    base_url: str = Field(..., description="IMD API base URL configured for the account")
     key: str = Field(..., description="IMD API credential")
     user_id: Optional[str] = Field(None, description="Optional IMD account/user identifier")
 
-    # Official product paths from https://api.imd.gov.in/public/api_reference.html
-    endpoint_current: str = Field("/current_wx")
-    endpoint_forecast: str = Field("/cityforecast")
-    endpoint_forecast_location: str = Field("/cityforecastloc")
-    endpoint_forecast_mapping: str = Field("/cityforecast_mapping")
-    endpoint_district_nowcast: str = Field("/districtnowcast")
-    endpoint_station_nowcast: str = Field("/stationnowcast")
-    endpoint_aws: str = Field("/aws_data")
-    endpoint_aws_mapping: str = Field("/aws_data_mapping")
-    endpoint_district_warning: str = Field("/districtwarning")
-    endpoint_district_rainfall: str = Field("/districtrainfall")
+    # Legacy pipeline endpoint values are retained until its district-based
+    # request model is replaced with official IMD station/district identifiers.
+    # Do not treat these generic paths as confirmed IMD API products.
+    endpoint_current: str = Field("/current")
+    endpoint_forecast: str = Field("/forecast")
+    endpoint_rainfall: str = Field("/rainfall")
+    endpoint_alerts: str = Field("/alerts")
+    endpoint_district: str = Field("/district")
 
-    # Auth contract is configurable, not hard-coded to an unverified header.
-    auth_header_name: str = Field("X-API-Key")
-    auth_header_prefix: str = Field("")
-    user_id_header_name: Optional[str] = Field("X-User-ID")
+    # Official product catalogue paths for the read-only IMD probe/integration.
+    official_current_wx: str = Field("/current_wx")
+    official_cityforecast: str = Field("/cityforecast")
+    official_cityforecast_mapping: str = Field("/cityforecast_mapping")
+    official_district_nowcast: str = Field("/districtnowcast")
+    official_district_warning: str = Field("/districtwarning")
+    official_district_rainfall: str = Field("/districtrainfall")
+    official_aws_data: str = Field("/aws_data")
+    official_aws_mapping: str = Field("/aws_data_mapping")
+
+    # Account-specific authentication contract; confirm with IMD account docs.
+    auth_header_name: str = Field("X-API-Key", validation_alias="IMD_API_AUTH_HEADER")
+    auth_header_prefix: str = Field("", validation_alias="IMD_API_AUTH_PREFIX")
+    user_id_header_name: Optional[str] = Field(None, validation_alias="IMD_API_USER_ID_HEADER")
 
     timeout_seconds: int = Field(30, ge=1, le=180)
     max_retries: int = Field(3, ge=0, le=10)
