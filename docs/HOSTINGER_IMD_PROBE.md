@@ -6,46 +6,46 @@ This is a **read-only API test**. It does not connect to Supabase and does not c
 
 From your Hostinger SSH terminal, enter your existing project folder and run:
 
-\`\`\`bash
+~~~bash
 git fetch origin
 git checkout imd-hostinger-static-egress-fix
 git pull origin imd-hostinger-static-egress-fix
-\`\`\`
+~~~
 
 If the repository is not yet cloned on Hostinger, clone it into a directory you control first. Do not put API keys in the Git repository.
 
 ## 2. Check Python and requests
 
-\`\`\`bash
+~~~bash
 python3 --version
 python3 -m pip show requests
-\`\`\`
+~~~
 
 If the requests library is not installed and your hosting account permits user-level packages:
 
-\`\`\`bash
+~~~bash
 python3 -m pip install --user requests
-\`\`\`
+~~~
 
 If pip/package installation is blocked by the shared-hosting plan, stop and send the exact error. Do not try to install system packages or change server configuration.
 
 ## 3. Set the IMD key for this SSH session
 
-\`\`\`bash
+~~~bash
 export IMD_API_KEY='PASTE_YOUR_IMD_API_KEY_HERE'
-\`\`\`
+~~~
 
 The key is not printed by the probe. Avoid sharing terminal screenshots that reveal the command or key. You can unset it after testing:
 
-\`\`\`bash
+~~~bash
 unset IMD_API_KEY
-\`\`\`
+~~~
 
 ## 4. Run a read-only probe
 
-\`\`\`bash
+~~~bash
 python3 scripts/imd_probe.py
-\`\`\`
+~~~
 
 The script checks the IMD-reported outbound IP, then makes GET requests to the official documented products: current weather, city forecast mapping, AWS mapping, district nowcast, district warnings, and district rainfall. It prints HTTP status, a payload count, and a limited JSON preview.
 
@@ -53,27 +53,27 @@ The current official product paths and query conventions are listed in the [IMD 
 
 ## 5. Authentication header is not assumed
 
-The repository previously hard-coded X-API-Key. IMD's public API reference does not document the credential header or token format, and the portal describes access as Secure JWT. The probe retains X-API-Key as a compatibility default but allows the account's actual documented format to be set:
+The repository previously hard-coded X-API-Key. IMD's public API reference documents product URLs and fields but does not specify the credential header name or token syntax. The portal homepage describes access as Secure JWT and controlled key-based consumption. The probe retains X-API-Key as a compatibility default but allows the exact account format to be set:
 
-\`\`\`bash
+~~~bash
 export IMD_API_AUTH_HEADER='Authorization'
 export IMD_API_AUTH_PREFIX='Bearer '
 python3 scripts/imd_probe.py --endpoint current_wx
-\`\`\`
+~~~
 
-Only use Authorization: Bearer if the IMD account instructions or IMD support confirm that format. Otherwise use the exact header name/value format issued for your account. Do not send your key to an untrusted party.
+Only use Authorization: Bearer if the IMD account instructions or IMD support confirm that format. Otherwise use the exact header name/value format issued for your account. Do not send your key to an untrusted party. If the format is not stated in your approval message, ask IMD API support (sankar.nath@imd.gov.in or kavita.navria@imd.gov.in; 011-24344320) to confirm the header name, token format, and whether the supplied key is itself a JWT.
 
 To test one endpoint only, use for example:
 
-\`\`\`bash
+~~~bash
 python3 scripts/imd_probe.py --endpoint aws_data --state-id 21
-\`\`\`
+~~~
 
 Or, after obtaining an official station ID from the mapping response:
 
-\`\`\`bash
+~~~bash
 python3 scripts/imd_probe.py --endpoint current_wx --station-id YOUR_OFFICIAL_STATION_ID
-\`\`\`
+~~~
 
 ## 6. Interpret results
 
