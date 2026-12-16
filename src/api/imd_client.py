@@ -88,8 +88,8 @@ class IMDAPIClient:
     """
     IMD Official API client.
 
-    Authenticates via X-API-Key header. Supports current weather,
-    forecast, rainfall, alerts, and district-level queries.
+    Uses the account-configured authentication header. Legacy district
+    convenience methods are not yet mapped to official IMD identifiers.
     """
 
     def __init__(self, settings: IMDAPISettings):
