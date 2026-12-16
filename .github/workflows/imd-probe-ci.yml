@@ -1,0 +1,36 @@
+name: IMD Probe Tests
+
+on:
+  push:
+    branches:
+      - imd-hostinger-static-egress-fix
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  probe-tests:
+    name: Validate read-only IMD probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install probe dependency
+        run: python -m pip install requests==2.32.3
+
+      - name: Compile changed Python modules
+        run: |
+          python -m py_compile scripts/imd_probe.py config/settings.py src/api/imd_client.py
+
+      - name: Run offline unit tests
+        run: python -m unittest discover -s tests -v
