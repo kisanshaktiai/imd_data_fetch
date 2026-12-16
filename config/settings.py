@@ -1,12 +1,13 @@
 """
-config/settings.py
-Centralized, environment-driven configuration for the IMD weather ingestion system.
-All secrets are loaded from environment variables / GitHub Secrets — never hardcoded.
-"""
+Centralized configuration for the IMD weather ingestion system.
 
+IMD API product paths are configured explicitly. The official catalogue currently
+documents versioned paths under /api/v1 (for example current_wx and cityforecast).
+Authentication header names are configurable because IMD access instructions may
+differ by account/API product; do not assume a generic X-API-Key contract.
+"""
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from typing import List, Optional
 
@@ -15,93 +16,78 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class IMDAPISettings(BaseSettings):
-    """IMD API authentication and endpoint configuration."""
-
     model_config = SettingsConfigDict(env_prefix="IMD_API_", extra="ignore")
 
-    base_url: str = Field(..., description="IMD API base URL")
-    key: str = Field(..., description="IMD API key / token")
-    user_id: Optional[str] = Field(None, description="IMD API user ID (if required)")
+    base_url: str = Field(
+        "https://api.imd.gov.in/api/v1",
+        description="IMD API v1 base URL (override only as instructed by IMD)",
+    )
+    key: str = Field(..., description="IMD API credential")
+    user_id: Optional[str] = Field(None, description="Optional IMD account/user identifier")
 
-    # Endpoint paths (relative to base_url)
-    endpoint_current: str = Field("/current", description="Current weather endpoint")
-    endpoint_forecast: str = Field("/forecast", description="Forecast endpoint")
-    endpoint_rainfall: str = Field("/rainfall", description="Rainfall data endpoint")
-    endpoint_alerts: str = Field("/alerts", description="Extreme weather alerts endpoint")
-    endpoint_district: str = Field("/district", description="District-level data endpoint")
+    # Official product paths from https://api.imd.gov.in/public/api_reference.html
+    endpoint_current: str = Field("/current_wx")
+    endpoint_forecast: str = Field("/cityforecast")
+    endpoint_forecast_location: str = Field("/cityforecastloc")
+    endpoint_forecast_mapping: str = Field("/cityforecast_mapping")
+    endpoint_district_nowcast: str = Field("/districtnowcast")
+    endpoint_station_nowcast: str = Field("/stationnowcast")
+    endpoint_aws: str = Field("/aws_data")
+    endpoint_aws_mapping: str = Field("/aws_data_mapping")
 
-    # HTTP tuning
-    timeout_seconds: int = Field(30, description="Request timeout in seconds")
-    max_retries: int = Field(5, description="Max retry attempts")
-    retry_wait_min: float = Field(1.0, description="Min retry wait seconds")
-    retry_wait_max: float = Field(60.0, description="Max retry wait seconds")
-    rate_limit_per_minute: int = Field(60, description="API rate limit (requests/min)")
+    # Auth contract is configurable, not hard-coded to an unverified header.
+    auth_header_name: str = Field("X-API-Key")
+    auth_header_prefix: str = Field("")
+    user_id_header_name: Optional[str] = Field("X-User-ID")
+
+    timeout_seconds: int = Field(30, ge=1, le=180)
+    max_retries: int = Field(3, ge=0, le=10)
+    retry_wait_min: float = Field(1.0, ge=0)
+    retry_wait_max: float = Field(20.0, ge=1)
+    rate_limit_per_minute: int = Field(30, ge=1, le=600)
 
 
 class SupabaseSettings(BaseSettings):
-    """Supabase connection settings."""
-
     model_config = SettingsConfigDict(env_prefix="SUPABASE_", extra="ignore")
+    url: str = Field(...)
+    service_key: str = Field(...)
 
-    url: str = Field(..., description="Supabase project URL")
-    service_key: str = Field(..., description="Supabase service role key (never anon key)")
-
-    # Direct PostgreSQL connection (for schema inspection and bulk ops)
-    db_host: Optional[str] = Field(None, description="Direct DB host (optional)")
-    db_port: int = Field(5432, description="Database port")
-    db_name: str = Field("postgres", description="Database name")
-    db_user: str = Field("postgres", description="Database user")
-    db_password: Optional[str] = Field(None, description="Database password")
-
-    # Pool settings
-    pool_size: int = Field(5, description="Connection pool size")
-    pool_timeout: int = Field(30, description="Pool timeout seconds")
+    db_host: Optional[str] = None
+    db_port: int = 5432
+    db_name: str = "postgres"
+    db_user: str = "postgres"
+    db_password: Optional[str] = None
+    pool_size: int = 5
+    pool_timeout: int = 30
 
     @field_validator("url")
     @classmethod
-    def validate_url(cls, v: str) -> str:
-        if not v.startswith("https://"):
+    def validate_url(cls, value: str) -> str:
+        if not value.startswith("https://"):
             raise ValueError("Supabase URL must use HTTPS")
-        return v.rstrip("/")
+        return value.rstrip("/")
 
 
 class PipelineSettings(BaseSettings):
-    """Pipeline behavior and feature flags."""
-
     model_config = SettingsConfigDict(extra="ignore")
+    log_level: str = "INFO"
+    dry_run: bool = False
+    force_full_sync: bool = False
+    districts_filter: str = ""
+    max_workers: int = 2
+    batch_size: int = 200
+    log_dir: str = "logs"
 
-    log_level: str = Field("INFO", description="Logging level")
-    dry_run: bool = Field(False, description="If True, skip all DB writes")
-    force_full_sync: bool = Field(False, description="Force full historical re-sync")
-    districts_filter: str = Field("", description="Comma-separated district IDs to process")
-
-    batch_size: int = Field(500, description="DB batch insert size")
-    max_workers: int = Field(4, description="Max concurrent API workers")
-
-    # GitHub Actions context
-    github_run_id: Optional[str] = Field(None, env="GITHUB_RUN_ID")
-    github_run_number: Optional[str] = Field(None, env="GITHUB_RUN_NUMBER")
-
-    # Log file path
-    log_dir: str = Field("logs", description="Directory for log files")
+    github_run_id: Optional[str] = Field(None, validation_alias="GITHUB_RUN_ID")
+    github_run_number: Optional[str] = Field(None, validation_alias="GITHUB_RUN_NUMBER")
 
     @property
     def district_ids(self) -> List[str]:
-        """Parse district filter into a list."""
-        if not self.districts_filter:
-            return []
-        return [d.strip() for d in self.districts_filter.split(",") if d.strip()]
+        return [part.strip() for part in self.districts_filter.split(",") if part.strip()]
 
 
 class Settings(BaseSettings):
-    """Root settings — composes all sub-settings."""
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     imd: IMDAPISettings = Field(default_factory=IMDAPISettings)
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
@@ -109,5 +95,4 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Cached settings singleton."""
     return Settings()
