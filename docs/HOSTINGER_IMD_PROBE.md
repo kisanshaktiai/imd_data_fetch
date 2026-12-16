@@ -32,7 +32,9 @@ If pip/package installation is blocked by the shared-hosting plan, stop and send
 ## 3. Set the IMD key for this SSH session
 
 ~~~bash
-export IMD_API_KEY='PASTE_YOUR_IMD_API_KEY_HERE'
+read -rsp "Enter IMD API key: " IMD_API_KEY
+echo
+export IMD_API_KEY
 ~~~
 
 The key is not printed by the probe. Avoid sharing terminal screenshots that reveal the command or key. You can unset it after testing:
