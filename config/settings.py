@@ -34,6 +34,8 @@ class IMDAPISettings(BaseSettings):
     endpoint_station_nowcast: str = Field("/stationnowcast")
     endpoint_aws: str = Field("/aws_data")
     endpoint_aws_mapping: str = Field("/aws_data_mapping")
+    endpoint_district_warning: str = Field("/districtwarning")
+    endpoint_district_rainfall: str = Field("/districtrainfall")
 
     # Auth contract is configurable, not hard-coded to an unverified header.
     auth_header_name: str = Field("X-API-Key")
